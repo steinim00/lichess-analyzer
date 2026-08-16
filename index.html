@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lichess Game Analyzer</title>
+<style>
+  :root{
+    color-scheme: light;
+    --surface-1:      #fcfcfb;
+    --page:           #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --grid:           #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --series-1: #2a78d6; /* blue */
+    --series-2: #eb6834; /* orange */
+    --series-3: #1baf7a; /* aqua */
+    --series-4: #eda100; /* yellow */
+    --series-5: #e87ba4; /* magenta */
+    --series-6: #008300; /* green */
+    --series-7: #4a3aa7; /* violet */
+    --series-8: #e34948; /* red */
+    --good:     #0ca30c;
+    --warning:  #fab219;
+    --serious:  #ec835a;
+    --critical: #d03b3b;
+    --card-shadow: 0 1px 2px rgba(11,11,11,0.06), 0 1px 1px rgba(11,11,11,0.04);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:where(:not([data-theme="light"])){
+      color-scheme: dark;
+      --surface-1:      #1a1a19;
+      --page:           #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --grid:           #2c2c2a;
+      --baseline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --series-4: #c98500;
+      --series-5: #d55181;
+      --series-6: #008300;
+      --series-7: #9085e9;
+      --series-8: #e66767;
+      --good:     #0ca30c;
+      --warning:  #fab219;
+      --serious:  #ec835a;
+      --critical: #e66767;
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --surface-1:      #1a1a19;
+    --page:           #0d0d0d;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --grid:           #2c2c2a;
+    --baseline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --series-6: #008300;
+    --series-7: #9085e9;
+    --series-8: #e66767;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page);
+    color: var(--text-primary);
+    min-height:100vh;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 80px;}
+  header.app-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;}
+  header.app-header h1{font-size:20px;margin:0;font-weight:700;}
+  header.app-header p{margin:2px 0 0;color:var(--text-secondary);font-size:13px;}
+  .theme-toggle{background:var(--surface-1);border:1px solid var(--border);color:var(--text-secondary);
+    border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer;}
+  .card{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:20px;box-shadow:var(--card-shadow);margin-bottom:18px;}
+  .card h2{font-size:15px;margin:0 0 4px;font-weight:700;}
+  .card .sub{color:var(--text-secondary);font-size:12.5px;margin:0 0 14px;}
+  label{display:block;font-size:12.5px;font-weight:600;color:var(--text-secondary);margin-bottom:5px;}
+  input[type=text],input[type=password],input[type=number],select{
+    width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--border);
+    background:var(--page);color:var(--text-primary);font-size:14px;font-family:inherit;
+  }
+  input[type=range]{width:100%;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+  @media (max-width:640px){.grid2,.grid3{grid-template-columns:1fr;}}
+  .field{margin-bottom:14px;}
+  .field .hint{font-size:11.5px;color:var(--text-muted);margin-top:4px;}
+  .checks{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px;}
+  .check{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--text-primary);}
+  .btn{appearance:none;border:none;border-radius:9px;padding:11px 18px;font-size:14px;font-weight:600;
+    cursor:pointer;font-family:inherit;}
+  .btn-primary{background:var(--series-1);color:#fff;}
+  .btn-primary:disabled{opacity:.5;cursor:not-allowed;}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text-primary);}
+  .btn-danger{background:var(--critical);color:#fff;}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
+  .est{font-size:12.5px;color:var(--text-muted);margin-top:10px;}
+  .hidden{display:none !important;}
+  .progress-outer{background:var(--grid);border-radius:999px;height:10px;overflow:hidden;margin:14px 0 8px;}
+  .progress-inner{background:var(--series-1);height:100%;width:0%;transition:width .25s ease;border-radius:999px;}
+  .progress-label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--text-secondary);}
+  .log{background:var(--page);border:1px solid var(--border);border-radius:10px;padding:10px 12px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size:11.5px; color:var(--text-secondary);
+    height:130px; overflow-y:auto; margin-top:12px; line-height:1.6;}
+  .stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+  @media (max-width:720px){.stat-row{grid-template-columns:repeat(2,1fr);}}
+  .stat-tile{background:var(--page);border:1px solid var(--border);border-radius:12px;padding:14px 16px;}
+  .stat-tile .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .stat-tile .l{font-size:11.5px;color:var(--text-muted);margin-top:2px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--grid);}
+  th{color:var(--text-muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.02em;cursor:pointer;user-select:none;}
+  th:hover{color:var(--text-primary);}
+  tbody tr:hover{background:var(--page);}
+  a{color:var(--series-1);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin-top:10px;}
+  .legend-item{display:flex;align-items:center;gap:6px;}
+  .legend-swatch{width:10px;height:10px;border-radius:3px;flex:none;}
+  .tooltip{position:fixed;pointer-events:none;background:var(--text-primary);color:var(--surface-1);
+    font-size:12px;padding:6px 9px;border-radius:7px;z-index:50;opacity:0;transition:opacity .1s ease;white-space:nowrap;}
+  .patterns li{margin-bottom:8px;line-height:1.5;font-size:14px;}
+  .patterns{margin:0;padding-left:20px;}
+  .section-title{font-size:17px;font-weight:700;margin:34px 0 6px;}
+  .filters-row{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;}
+  .filters-row select{width:auto;}
+  .small-btn{font-size:12px;padding:6px 10px;border-radius:7px;}
+  footer.note{color:var(--text-muted);font-size:12px;margin-top:30px;line-height:1.6;}
+  .flex-between{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="app-header">
+    <div>
+      <h1>&#9822; Lichess Game Analyzer</h1>
+      <p>Finds your recurring mistakes in bullet &amp; blitz &mdash; runs entirely in your browser.</p>
+    </div>
+    <button class="theme-toggle" id="themeToggle" type="button">Toggle theme</button>
+  </header>
+
+  <!-- SETUP -->
+  <section id="setupView">
+    <div class="card">
+      <h2>1. Your Lichess account</h2>
+      <p class="sub">No server involved &mdash; games are fetched straight from Lichess to this page, and your token (if any) never leaves your browser.</p>
+      <div class="grid2">
+        <div class="field">
+          <label for="username">Lichess username</label>
+          <input type="text" id="username" placeholder="e.g. DrNykterstein" value="brosskall3" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="token">Personal API token (optional)</label>
+          <input type="password" id="token" placeholder="only needed for private games / higher rate limit" autocomplete="off">
+          <div class="hint">Get one at <a href="https://lichess.org/account/oauth/token" target="_blank" rel="noopener">lichess.org/account/oauth/token</a> &mdash; no scopes needed for public games.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. What to analyze</h2>
+      <div class="field">
+        <label>Time controls</label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="perfBullet" checked> Bullet</label>
+          <label class="check"><input type="checkbox" id="perfBlitz" checked> Blitz</label>
+          <label class="check"><input type="checkbox" id="ratedOnly" checked> Rated games only</label>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="field">
+          <label for="maxGames">Games to fetch (most recent)</label>
+          <input type="number" id="maxGames" value="100" min="5" max="500" step="5">
+        </div>
+        <div class="field">
+          <label for="skipPlies">Skip opening book moves (half-moves)</label>
+          <input type="number" id="skipPlies" value="8" min="0" max="30" step="1">
+        </div>
+        <div class="field">
+          <label for="minMoves">Skip games shorter than (moves)</label>
+          <input type="number" id="minMoves" value="5" min="0" max="40" step="1">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Engine strength &amp; speed</h2>
+      <p class="sub">Deeper search &amp; higher time cap = more accurate blunder detection, but much slower. This all runs on your machine, so it depends on your device.</p>
+      <div class="grid3">
+        <div class="field">
+          <label for="depth">Search depth: <span id="depthVal">20</span></label>
+          <input type="range" id="depth" min="8" max="22" value="20" step="1">
+        </div>
+        <div class="field">
+          <label for="movetime">Max time per move (ms): <span id="movetimeVal">1500</span></label>
+          <input type="range" id="movetime" min="200" max="4000" value="1500" step="100">
+        </div>
+        <div class="field">
+          <label for="concurrency">Engine instances (parallel)</label>
+          <select id="concurrency">
+            <option value="1">1 (safest)</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+          </select>
+        </div>
+      </div>
+      <div class="est" id="estimate"></div>
+    </div>
+
+    <div class="card">
+      <h2>Resume a previous run (optional)</h2>
+      <p class="sub">Since this page can't use browser storage, save your progress as a JSON file any time during a run, then load it here later to pick up where you left off instead of re-analyzing already-processed games.</p>
+      <input type="file" id="resumeFile" accept="application/json">
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="startBtn" type="button">Start analysis</button>
+    </div>
+  </section>
+
+  <!-- PROGRESS -->
+  <section id="progressView" class="hidden">
+    <div class="card">
+      <div class="flex-between">
+        <h2 style="margin:0;">Analyzing&hellip;</h2>
+        <div class="btn-row" style="margin:0;">
+          <button class="btn btn-ghost small-btn" id="saveProgressBtn" type="button">Save progress (JSON)</button>
+          <button class="btn btn-danger small-btn" id="stopBtn" type="button">Stop &amp; show results</button>
+        </div>
+      </div>
+      <div class="progress-outer"><div class="progress-inner" id="progressBar"></div></div>
+      <div class="progress-label">
+        <span id="progressText">Starting&hellip;</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="log" id="log"></div>
+      <p class="hint" style="margin-top:10px;">Keep this tab open and awake while it runs. You can stop anytime and still see (and save) results for the games analyzed so far.</p>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="resultsView" class="hidden"></section>
+
+  <footer class="note">
+    Built against the public <a href="https://lichess.org/api" target="_blank" rel="noopener">Lichess API</a>. Analysis uses a Stockfish engine (loaded from a public CDN) running locally in your browser tab &mdash; nothing about your games or token is sent anywhere except to lichess.org itself. Scores are an approximation of the accuracy metric Lichess itself uses, computed at whatever depth you chose above, so treat them as a strong guide rather than an exact match to Lichess's own "computer analysis" numbers.
+  </footer>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+"use strict";
+
+/* ============================== THEME ============================== */
+(function(){
+  const btn = document.getElementById('themeToggle');
+  btn.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-theme');
+    if (cur === 'dark') document.documentElement.setAttribute('data-theme','light');
+    else if (cur === 'light') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme','dark');
+  });
+})();
+
+/* ============================== TOOLTIP HELPER ============================== */
+const tooltipEl = document.getElementById('tooltip');
+function showTooltip(x, y, html){
+  tooltipEl.innerHTML = html;
+  tooltipEl.style.left = (x + 14) + 'px';
+  tooltipEl.style.top = (y + 14) + 'px';
+  tooltipEl.style.opacity = '1';
+}
+function hideTooltip(){ tooltipEl.style.opacity = '0'; }
+
+/* ============================== LOG / PROGRESS UI ============================== */
+const logEl = document.getElementById('log');
+function log(msg){
+  const line = document.createElement('div');
+  const t = new Date().toLocaleTimeString();
+  line.textContent = `[${t}] ${msg}`;
+  logEl.appendChild(line);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function setProgress(pct, text){
+  document.getElementById('progressBar').style.width = Math.min(100,Math.max(0,pct)) + '%';
+  document.getElementById('progressPct').textContent = Math.round(pct) + '%';
+  if (text) document.getElementById('progressText').textContent = text;
+}
+
+/* ============================== ENGINE WRAPPER ============================== */
+const STOCKFISH_URL = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+let stockfishScriptTextPromise = null;
+function getStockfishScriptText(){
+  if (!stockfishScriptTextPromise){
+    stockfishScriptTextPromise = fetch(STOCKFISH_URL).then(r=>{
+      if (!r.ok) throw new Error('Could not download the Stockfish engine (HTTP ' + r.status + ')');
+      return r.text();
+    });
+  }
+  return stockfishScriptTextPromise;
+}
+
+class Engine{
+  constructor(){ this.worker = null; this.ready = false; this.busy=false; this.queue=[]; }
+  async init(){
+    const scriptText = await getStockfishScriptText();
+    const blob = new Blob([scriptText], {type:'application/javascript'});
+    const blobUrl = URL.createObjectURL(blob);
+    this.worker = new Worker(blobUrl);
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(()=>reject(new Error('Engine init timed out')), 15000);
+      const onMsg = (e) => {
+        const line = typeof e.data === 'string' ? e.data : '';
+        if (line.indexOf('uciok') !== -1){
+          clearTimeout(timeout);
+          this.worker.removeEventListener('message', onMsg);
+          resolve();
+        }
+      };
+      this.worker.addEventListener('message', onMsg);
+      this.worker.postMessage('uci');
+    });
+    this.ready = true;
+    return this;
+  }
+  send(cmd){ this.worker.postMessage(cmd); }
+  terminate(){ if (this.worker) this.worker.terminate(); }
+
+  /**
+   * Evaluate a FEN. Returns whiteCp: centipawn eval normalized to White's perspective
+   * (positive = good for White), and mate flag info.
+   */
+  evaluate(fen, depth, movetimeMs){
+    return new Promise((resolve) => {
+      let lastScore = null; // {cp, mate}
+      let settled = false;
+      const sideToMove = fen.split(' ')[1] === 'b' ? 'b' : 'w';
+
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        this.worker.removeEventListener('message', onMsg);
+        clearTimeout(hardTimer);
+        let whiteCp;
+        if (!lastScore){
+          whiteCp = 0;
+        } else if (lastScore.mate !== null && lastScore.mate !== undefined){
+          const m = lastScore.mate;
+          const mag = 10000 - Math.min(999, Math.abs(m)) * 10;
+          const stmSigned = (m > 0 ? 1 : -1) * mag;
+          whiteCp = sideToMove === 'w' ? stmSigned : -stmSigned;
+        } else {
+          whiteCp = sideToMove === 'w' ? lastScore.cp : -lastScore.cp;
+        }
+        resolve(whiteCp);
+      };
+
+      const onMsg = (e) => {
+        const line = typeof e.data === 'string' ? e.data : '';
+        if (line.startsWith('info') && line.indexOf(' pv ') !== -1 && line.indexOf('score') !== -1){
+          // only take multipv 1 lines (default when no multipv set, all lines are pv1)
+          const cpMatch = line.match(/score cp (-?\d+)/);
+          const mateMatch = line.match(/score mate (-?\d+)/);
+          if (mateMatch){
+            lastScore = {cp:0, mate: parseInt(mateMatch[1],10)};
+          } else if (cpMatch){
+            lastScore = {cp: parseInt(cpMatch[1],10), mate:null};
+          }
+        } else if (line.startsWith('bestmove')){
+          finish();
+        }
+      };
+      this.worker.addEventListener('message', onMsg);
+
+      const hardTimer = setTimeout(() => {
+        this.send('stop');
+        // give it a moment to emit bestmove, else force finish
+        setTimeout(finish, 300);
+      }, movetimeMs);
+
+      this.send('position fen ' + fen);
+      this.send('go depth ' + depth);
+    });
+  }
+}
+
+/* ============================== WIN% / ACCURACY MATH ============================== */
+// Lichess-style win-percent conversion from centipawns (White-perspective cp in, White win% out)
+function cpToWinPercent(cp){
+  const clamped = Math.max(-1000, Math.min(1000, cp));
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamped)) - 1);
+}
+// Accuracy of a single move given win% before and after, both from the perspective of the mover.
+function moveAccuracy(winPercentBeforeMover, winPercentAfterMover){
+  const delta = Math.max(0, winPercentBeforeMover - winPercentAfterMover);
+  const acc = 103.1668 * Math.exp(-0.04354 * delta) - 3.1668;
+  return Math.max(0, Math.min(100, acc));
+}
+function classify(cpLoss){
+  if (cpLoss >= 300) return 'blunder';
+  if (cpLoss >= 100) return 'mistake';
+  if (cpLoss >= 50) return 'inaccuracy';
+  return 'ok';
+}
+
+/* ============================== LICHESS FETCH ============================== */
+async function fetchGames(username, token, perfTypes, max, ratedOnly, onGame, onProgress){
+  const params = new URLSearchParams();
+  params.set('max', String(max));
+  if (perfTypes.length) params.set('perfType', perfTypes.join(','));
+  if (ratedOnly) params.set('rated', 'true');
+  params.set('opening', 'true');
+  params.set('clocks', 'true');
+  params.set('division', 'true');
+  params.set('moves', 'true');
+  params.set('sort', 'dateDesc');
+
+  const url = 'https://lichess.org/api/games/user/' + encodeURIComponent(username) + '?' + params.toString();
+  const headers = {'Accept': 'application/x-ndjson'};
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+
+  const resp = await fetch(url, {headers});
+  if (!resp.ok){
+    if (resp.status === 404) throw new Error('No such Lichess username: "' + username + '"');
+    if (resp.status === 429) throw new Error('Lichess rate-limited this request (429). Wait a minute and try again.');
+    throw new Error('Lichess API error: HTTP ' + resp.status);
+  }
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let count = 0;
+  while (true){
+    const {done, value} = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, {stream:true});
+    let idx;
+    while ((idx = buffer.indexOf('\n')) !== -1){
+      const line = buffer.slice(0, idx).trim();
+      buffer = buffer.slice(idx+1);
+      if (!line) continue;
+      let game;
+      try { game = JSON.parse(line); } catch(e){ continue; }
+      count++;
+      onGame(game);
+      if (onProgress) onProgress(count);
+    }
+  }
+  const tail = buffer.trim();
+  if (tail){
+    try { const game = JSON.parse(tail); count++; onGame(game); if (onProgress) onProgress(count); } catch(e){}
+  }
+  return count;
+}
+
+/* ============================== GAME ANALYSIS ============================== */
+// Determine which color the target user played.
+function userColor(game, usernameLower){
+  const w = game.players && game.players.white && game.players.white.user && game.players.white.user.id;
+  const b = game.players && game.players.black && game.players.black.user && game.players.black.user.id;
+  if (w && w.toLowerCase() === usernameLower) return 'white';
+  if (b && b.toLowerCase() === usernameLower) return 'black';
+  return null;
+}
+
+function phaseForPly(ply, division, totalPlies){
+  // ply is 1-indexed half-move number
+  if (division && (division.middle || division.end)){
+    if (division.middle && ply < division.middle) return 'opening';
+    if (division.end && ply >= division.end) return 'endgame';
+    return 'middlegame';
+  }
+  // fallback heuristic based on fraction of game
+  const frac = totalPlies ? ply / totalPlies : 0;
+  if (ply <= 10) return 'opening';
+  if (frac > 0.72) return 'endgame';
+  return 'middlegame';
+}
+
+async function analyzeGame(game, username, usernameLower, engine, opts, onPly){
+  const color = userColor(game, usernameLower);
+  if (!color) return null;
+
+  const movesStr = (game.moves || '').trim();
+  if (!movesStr) return null;
+  const sanMoves = movesStr.split(/\s+/);
+  if (sanMoves.length < opts.minMoves) return null;
+
+  const chess = new Chess();
+  const fens = [chess.fen()]; // fens[0] = start position, fens[i] = position after ply i
+  const validSan = [];
+  for (const san of sanMoves){
+    const mv = chess.move(san, {sloppy:true});
+    if (!mv){ break; } // stop at first unparsable move (rare / variant games)
+    validSan.push(mv.san);
+    fens.push(chess.fen());
+  }
+  const totalPlies = validSan.length;
+  if (totalPlies < opts.minMoves) return null;
+
+  // Evaluate every position (0..totalPlies). Skip engine calls for plies inside the
+  // book-skip window (both endpoints) to save time -- treat as neutral (no loss).
+  const evals = new Array(totalPlies + 1).fill(null);
+  for (let i = 0; i <= totalPlies; i++){
+    const withinBook = i <= opts.skipPlies;
+    if (withinBook){ evals[i] = null; continue; }
+    evals[i] = await engine.evaluate(fens[i], opts.depth, opts.movetime);
+    if (onPly) onPly();
+  }
+  // fill remaining un-analyzed onPly ticks for skipped plies so progress bar accounting matches
+  if (onPly){
+    for (let i = 0; i <= opts.skipPlies && i <= totalPlies; i++) onPly(true);
+  }
+
+  const moveRecords = [];
+  let sumAcc = 0, accCount = 0;
+  let blunders=0, mistakes=0, inaccuracies=0, okMoves=0;
+  let clockAtLoss = {trouble:0, normal:0, troubleLoss:0, normalLoss:0};
+  const clocks = game.clocks || null; // centiseconds after each ply
+  const initialClock = game.clock && game.clock.initial ? game.clock.initial : null; // seconds
+
+  for (let ply = 1; ply <= totalPlies; ply++){
+    const isWhiteMove = (ply % 2 === 1);
+    const mover = isWhiteMove ? 'white' : 'black';
+    if (mover !== color) continue;
+    const before = evals[ply-1];
+    const after = evals[ply];
+    if (before === null || after === null) continue; // inside book-skip window
+
+    // cp loss from the mover's perspective (White-centric evals => flip for black)
+    const cpLossWhiteFrame = isWhiteMove ? (before - after) : (after - before);
+    const cpLoss = Math.max(0, cpLossWhiteFrame);
+    const cls = classify(cpLoss);
+    if (cls === 'blunder') blunders++;
+    else if (cls === 'mistake') mistakes++;
+    else if (cls === 'inaccuracy') inaccuracies++;
+    else okMoves++;
+
+    const winBefore = isWhiteMove ? cpToWinPercent(before) : (100 - cpToWinPercent(before));
+    const winAfter = isWhiteMove ? cpToWinPercent(after) : (100 - cpToWinPercent(after));
+    const acc = moveAccuracy(winBefore, winAfter);
+    sumAcc += acc; accCount++;
+
+    let clockLeftPct = null;
+    if (clocks && initialClock && clocks[ply-1] !== undefined){
+      const csLeft = clocks[ply-1];
+      clockLeftPct = Math.max(0, Math.min(100, (csLeft/100) / initialClock * 100));
+      if (clockLeftPct < 15){
+        clockAtLoss.trouble++; clockAtLoss.troubleLoss += cpLoss;
+      } else {
+        clockAtLoss.normal++; clockAtLoss.normalLoss += cpLoss;
+      }
+    }
+
+    moveRecords.push({
+      ply, san: validSan[ply-1], cpLoss: Math.round(cpLoss), cls,
+      phase: phaseForPly(ply, game.division, totalPlies),
+      clockLeftPct: clockLeftPct===null?null:Math.round(clockLeftPct)
+    });
+  }
+
+  const score = accCount ? Math.round(sumAcc/accCount * 10)/10 : null;
+  const opponent = color === 'white'
+    ? (game.players.black && game.players.black.user ? game.players.black.user.name : (game.players.black && game.players.black.aiLevel ? 'Stockfish L'+game.players.black.aiLevel : 'Anonymous'))
+    : (game.players.white && game.players.white.user ? game.players.white.user.name : (game.players.white && game.players.white.aiLevel ? 'Stockfish L'+game.players.white.aiLevel : 'Anonymous'));
+  const userRating = color === 'white'
+    ? (game.players.white && game.players.white.rating)
+    : (game.players.black && game.players.black.rating);
+  let result = 'draw';
+  if (game.winner === color) result = 'win';
+  else if (game.winner && game.winner !== color) result = 'loss';
+
+  return {
+    id: game.id,
+    date: game.createdAt,
+    speed: game.speed,
+    color,
+    opponent,
+    userRating: userRating || null,
+    result,
+    opening: game.opening ? game.opening.name : null,
+    openingEco: game.opening ? game.opening.eco : null,
+    totalPlies,
+    score,
+    blunders, mistakes, inaccuracies, okMoves,
+    clockAtLoss,
+    moveRecords
+  };
+}
+
+/* ============================== APP STATE / ORCHESTRATION ============================== */
+const state = {
+  results: [],       // analyzed game results
+  seenIds: new Set(),
+  rawGames: [],
+  username: '',
+  stopped: false,
+};
+
+document.getElementById('depth').addEventListener('input', (e)=>{
+  document.getElementById('depthVal').textContent = e.target.value;
+  updateEstimate();
+});
+document.getElementById('movetime').addEventListener('input', (e)=>{
+  document.getElementById('movetimeVal').textContent = e.target.value;
+  updateEstimate();
+});
+['maxGames','skipPlies','concurrency'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', updateEstimate);
+  document.getElementById(id).addEventListener('change', updateEstimate);
+});
+function updateEstimate(){
+  const games = parseInt(document.getElementById('maxGames').value||'0',10);
+  const mt = parseInt(document.getElementById('movetime').value||'0',10);
+  const skip = parseInt(document.getElementById('skipPlies').value||'0',10);
+  const conc = parseInt(document.getElementById('concurrency').value||'1',10);
+  const avgPlies = 55; // rough average game length assumption
+  const analyzedPlies = Math.max(0, avgPlies - skip);
+  const totalMs = games * analyzedPlies * mt / Math.max(1,conc);
+  const mins = Math.round(totalMs/60000);
+  document.getElementById('estimate').textContent =
+    `Rough estimate: ~${mins} minute${mins===1?'':'s'} for ${games} games at these settings (varies a lot by device and position complexity).`;
+}
+updateEstimate();
+
+document.getElementById('startBtn').addEventListener('click', startAnalysis);
+document.getElementById('stopBtn').addEventListener('click', () => { state.stopped = true; });
+document.getElementById('saveProgressBtn').addEventListener('click', saveProgress);
+document.getElementById('resumeFile').addEventListener('change', loadResumeFile);
+
+function loadResumeFile(e){
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if (data.results && Array.isArray(data.results)){
+        state.results = data.results;
+        state.seenIds = new Set(data.results.map(r=>r.id));
+        if (data.username) document.getElementById('username').value = data.username;
+        log(`Loaded ${data.results.length} previously analyzed games from file. They'll be skipped and combined with any new games.`);
+        alert(`Loaded ${data.results.length} previously analyzed games. Click "Start analysis" to continue -- already-analyzed games will be skipped.`);
+      }
+    }catch(err){
+      alert('Could not read that file: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function saveProgress(){
+  const payload = {
+    username: state.username,
+    savedAt: new Date().toISOString(),
+    results: state.results
+  };
+  const blob = new Blob([JSON.stringify(payload)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `lichess-analysis-${state.username || 'progress'}-${Date.now()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+async function startAnalysis(){
+  const username = document.getElementById('username').value.trim();
+  if (!username){ alert('Enter your Lichess username first.'); return; }
+  const token = document.getElementById('token').value.trim();
+  const perfTypes = [];
+  if (document.getElementById('perfBullet').checked) perfTypes.push('bullet');
+  if (document.getElementById('perfBlitz').checked) perfTypes.push('blitz');
+  if (!perfTypes.length){ alert('Pick at least one time control.'); return; }
+  const ratedOnly = document.getElementById('ratedOnly').checked;
+  const max = parseInt(document.getElementById('maxGames').value,10) || 50;
+  const skipPlies = parseInt(document.getElementById('skipPlies').value,10) || 0;
+  const minMoves = parseInt(document.getElementById('minMoves').value,10) || 0;
+  const depth = parseInt(document.getElementById('depth').value,10);
+  const movetime = parseInt(document.getElementById('movetime').value,10);
+  const concurrency = parseInt(document.getElementById('concurrency').value,10) || 1;
+
+  state.username = username;
+  state.stopped = false;
+  const usernameLower = username.toLowerCase();
+
+  document.getElementById('setupView').classList.add('hidden');
+  document.getElementById('progressView').classList.remove('hidden');
+  document.getElementById('resultsView').classList.add('hidden');
+  setProgress(0, 'Fetching your games from Lichess…');
+  log(`Fetching up to ${max} ${perfTypes.join('/')} games for "${username}"…`);
+
+  let rawGames = [];
+  try{
+    await fetchGames(username, token, perfTypes, max, ratedOnly, (g)=>{ rawGames.push(g); }, (count)=>{
+      setProgress(Math.min(15, count/max*15), `Fetched ${count} games so far…`);
+    });
+  }catch(err){
+    log('ERROR: ' + err.message);
+    alert('Could not fetch games: ' + err.message);
+    document.getElementById('progressView').classList.add('hidden');
+    document.getElementById('setupView').classList.remove('hidden');
+    return;
+  }
+  log(`Fetched ${rawGames.length} games. Filtering already-analyzed and setting up the engine…`);
+
+  const toAnalyze = rawGames.filter(g => !state.seenIds.has(g.id));
+  log(`${rawGames.length - toAnalyze.length} already analyzed (skipped), ${toAnalyze.length} to analyze now.`);
+
+  if (toAnalyze.length === 0){
+    log('Nothing new to analyze.');
+    finishAndRender();
+    return;
+  }
+
+  // init engine pool
+  const engines = [];
+  try{
+    setProgress(16, 'Loading Stockfish engine…');
+    for (let i=0;i<concurrency;i++){
+      const eng = new Engine();
+      await eng.init();
+      engines.push(eng);
+    }
+  }catch(err){
+    log('ERROR loading engine: ' + err.message);
+    alert('Could not load the chess engine: ' + err.message);
+    document.getElementById('progressView').classList.add('hidden');
+    document.getElementById('setupView').classList.remove('hidden');
+    return;
+  }
+  log(`Engine ready (${engines.length} instance${engines.length===1?'':'s'}). Starting analysis…`);
+
+  const opts = {depth, movetime, skipPlies, minMoves};
+  let doneCount = 0;
+  let plyTicks = 0;
+
+  async function worker(engineIdx){
+    const engine = engines[engineIdx];
+    while (toAnalyze.length && !state.stopped){
+      const game = toAnalyze.shift();
+      try{
+        const result = await analyzeGame(game, username, usernameLower, engine, opts, ()=>{ plyTicks++; });
+        if (result){
+          state.results.push(result);
+          state.seenIds.add(game.id);
+        }
+      }catch(err){
+        log(`Skipped a game due to an error: ${err.message}`);
+      }
+      doneCount++;
+      const pct = 16 + (doneCount/(doneCount+toAnalyze.length)) * 84;
+      setProgress(pct, `Analyzed ${doneCount + (rawGames.length-toAnalyze.length-doneCount>=0?0:0)}/${rawGames.filter(g=>state.seenIds.has(g.id)).length + toAnalyze.length} games (${engines.length} engine${engines.length===1?'':'s'} running)…`);
+      if (state.results.length){
+        const last = state.results[state.results.length-1];
+        log(`Game ${last.id}: score ${last.score ?? 'n/a'}, ${last.blunders} blunder(s), ${last.mistakes} mistake(s) [${last.color}, ${last.result}]`);
+      }
+    }
+  }
+
+  const workers = [];
+  for (let i=0;i<engines.length;i++) workers.push(worker(i));
+  await Promise.all(workers);
+
+  engines.forEach(e=>e.terminate());
+  log(state.stopped ? 'Stopped by user. Showing results for games analyzed so far.' : 'Analysis complete.');
+  finishAndRender();
+}
+
+function finishAndRender(){
+  setProgress(100, 'Done.');
+  document.getElementById('progressView').classList.add('hidden');
+  renderResults();
+}
+
+/* ============================== CHART HELPERS (plain SVG) ============================== */
+function niceTickCount(maxV){
+  // avoid duplicate rounded labels (e.g. maxV=1 with 4 ticks -> 0,0,1,1,1)
+  return Math.max(1, Math.min(4, Math.round(maxV)));
+}
+function svgEl(tag, attrs){
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+function cssVar(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || getComputedStyle(document.body).getPropertyValue(name).trim(); }
+
+function barChart(container, {data, xKey, yKey, color, height=220, valueFmt, yLabel}){
+  const width = container.clientWidth || 600;
+  const padL = 44, padB = 30, padT = 14, padR = 14;
+  const innerW = width - padL - padR, innerH = height - padT - padB;
+  const maxV = Math.max(1, ...data.map(d=>d[yKey]));
+  const svg = svgEl('svg', {width, height, viewBox:`0 0 ${width} ${height}`, style:'overflow:visible;display:block;'});
+  const n = data.length;
+  const bw = innerW / n * 0.62;
+  const gap = innerW / n;
+
+  // gridlines
+  const gridColor = cssVar('--grid');
+  const ticks = niceTickCount(maxV);
+  for (let i=0;i<=ticks;i++){
+    const y = padT + innerH - (innerH*i/ticks);
+    svg.appendChild(svgEl('line', {x1:padL, x2:padL+innerW, y1:y, y2:y, stroke:gridColor, 'stroke-width':1}));
+    const t = svgEl('text', {x:padL-8, y:y+4, 'text-anchor':'end', 'font-size':10.5, fill:cssVar('--text-muted')});
+    t.textContent = Math.round(maxV*i/ticks);
+    svg.appendChild(t);
+  }
+  // baseline
+  svg.appendChild(svgEl('line', {x1:padL, x2:padL+innerW, y1:padT+innerH, y2:padT+innerH, stroke:cssVar('--baseline'), 'stroke-width':1}));
+
+  data.forEach((d,i)=>{
+    const v = d[yKey];
+    const barH = innerH * (v/maxV);
+    const x = padL + gap*i + (gap-bw)/2;
+    const y = padT + innerH - barH;
+    const rect = svgEl('rect', {x, y, width:bw, height:Math.max(barH,1.5), rx:4, ry:4, fill: (typeof color==='function'?color(d,i):color)});
+    rect.style.cursor='pointer';
+    rect.addEventListener('mousemove', (ev)=>{
+      showTooltip(ev.clientX, ev.clientY, `<b>${d[xKey]}</b><br>${valueFmt?valueFmt(v):v}`);
+    });
+    rect.addEventListener('mouseleave', hideTooltip);
+    svg.appendChild(rect);
+    const lbl = svgEl('text', {x:x+bw/2, y:padT+innerH+18, 'text-anchor':'middle', 'font-size':10.5, fill:cssVar('--text-muted')});
+    lbl.textContent = d[xKey];
+    svg.appendChild(lbl);
+  });
+  container.innerHTML='';
+  container.appendChild(svg);
+}
+
+function stackedBarChart(container, {data, xKey, series, height=240}){
+  // series: [{key, color, label}]
+  const width = container.clientWidth || 600;
+  const padL = 44, padB = 30, padT = 14, padR = 14;
+  const innerW = width - padL - padR, innerH = height - padT - padB;
+  const totals = data.map(d=>series.reduce((s,ser)=>s+(d[ser.key]||0),0));
+  const maxV = Math.max(1, ...totals);
+  const svg = svgEl('svg', {width, height, viewBox:`0 0 ${width} ${height}`, style:'overflow:visible;display:block;'});
+  const n = data.length;
+  const bw = innerW/n*0.5;
+  const gap = innerW/n;
+  const gridColor = cssVar('--grid');
+  const ticks = niceTickCount(maxV);
+  for (let i=0;i<=ticks;i++){
+    const y = padT + innerH - (innerH*i/ticks);
+    svg.appendChild(svgEl('line', {x1:padL, x2:padL+innerW, y1:y, y2:y, stroke:gridColor, 'stroke-width':1}));
+    const t = svgEl('text', {x:padL-8, y:y+4, 'text-anchor':'end', 'font-size':10.5, fill:cssVar('--text-muted')});
+    t.textContent = Math.round(maxV*i/ticks);
+    svg.appendChild(t);
+  }
+  svg.appendChild(svgEl('line', {x1:padL, x2:padL+innerW, y1:padT+innerH, y2:padT+innerH, stroke:cssVar('--baseline'), 'stroke-width':1}));
+
+  data.forEach((d,i)=>{
+    let yCursor = padT+innerH;
+    const x = padL + gap*i + (gap-bw)/2;
+    series.forEach(ser=>{
+      const v = d[ser.key]||0;
+      const h = innerH*(v/maxV);
+      const y = yCursor - h;
+      if (h > 0.3){
+        const rect = svgEl('rect', {x, y, width:bw, height:h, fill:ser.color});
+        rect.style.cursor='pointer';
+        rect.addEventListener('mousemove', (ev)=>{
+          showTooltip(ev.clientX, ev.clientY, `<b>${d[xKey]}</b><br>${ser.label}: ${v}`);
+        });
+        rect.addEventListener('mouseleave', hideTooltip);
+        svg.appendChild(rect);
+      }
+      yCursor -= h + (h>0.3?2:0);
+    });
+    const lbl = svgEl('text', {x:x+bw/2, y:padT+innerH+18, 'text-anchor':'middle', 'font-size':10.5, fill:cssVar('--text-muted')});
+    lbl.textContent = d[xKey];
+    svg.appendChild(lbl);
+  });
+  container.innerHTML='';
+  container.appendChild(svg);
+
+  const legend = document.createElement('div');
+  legend.className='legend';
+  series.forEach(ser=>{
+    const item = document.createElement('div'); item.className='legend-item';
+    item.innerHTML = `<span class="legend-swatch" style="background:${ser.color}"></span>${ser.label}`;
+    legend.appendChild(item);
+  });
+  container.appendChild(legend);
+}
+
+function lineChart(container, {data, xKey, yKey, colorKey, colorMap, height=240, yMin=0, yMax=100}){
+  const width = container.clientWidth || 600;
+  const padL = 40, padB = 26, padT = 14, padR = 14;
+  const innerW = width - padL - padR, innerH = height - padT - padB;
+  const n = data.length;
+  const svg = svgEl('svg', {width, height, viewBox:`0 0 ${width} ${height}`, style:'overflow:visible;display:block;'});
+  const gridColor = cssVar('--grid');
+  const ticks=4;
+  for (let i=0;i<=ticks;i++){
+    const y = padT + innerH - (innerH*i/ticks);
+    svg.appendChild(svgEl('line', {x1:padL, x2:padL+innerW, y1:y, y2:y, stroke:gridColor, 'stroke-width':1}));
+    const t = svgEl('text', {x:padL-8, y:y+4, 'text-anchor':'end', 'font-size':10.5, fill:cssVar('--text-muted')});
+    t.textContent = Math.round(yMin + (yMax-yMin)*i/ticks);
+    svg.appendChild(t);
+  }
+  svg.appendChild(svgEl('line', {x1:padL, x2:padL+innerW, y1:padT+innerH, y2:padT+innerH, stroke:cssVar('--baseline'), 'stroke-width':1}));
+
+  const xFor = i => padL + (n<=1?innerW/2:innerW*i/(n-1));
+  const yFor = v => padT + innerH - innerH*((v-yMin)/(yMax-yMin));
+
+  let path = '';
+  data.forEach((d,i)=>{
+    const x = xFor(i), y = yFor(d[yKey]);
+    path += (i===0?'M':'L') + x.toFixed(1) + ',' + y.toFixed(1) + ' ';
+  });
+  svg.appendChild(svgEl('path', {d:path, fill:'none', stroke:cssVar('--series-1'), 'stroke-width':2, 'stroke-linecap':'round','stroke-linejoin':'round'}));
+
+  data.forEach((d,i)=>{
+    const x = xFor(i), y = yFor(d[yKey]);
+    const c = colorMap ? colorMap(d) : cssVar('--series-1');
+    const dot = svgEl('circle', {cx:x, cy:y, r:4, fill:c, stroke:cssVar('--surface-1'), 'stroke-width':1.5});
+    dot.style.cursor='pointer';
+    dot.addEventListener('mousemove', (ev)=>{
+      showTooltip(ev.clientX, ev.clientY, `<b>Game ${i+1}</b><br>Score: ${d[yKey]}<br>${d.tooltipExtra||''}`);
+    });
+    dot.addEventListener('mouseleave', hideTooltip);
+    svg.appendChild(dot);
+  });
+  container.innerHTML='';
+  container.appendChild(svg);
+}
+
+/* ============================== RESULTS RENDERING ============================== */
+function fmtDate(ms){ if(!ms) return ''; const d = new Date(ms); return d.toLocaleDateString(); }
+
+function computeAggregates(results){
+  const withScore = results.filter(r=>r.score!==null);
+  const avgScore = withScore.length ? Math.round(withScore.reduce((s,r)=>s+r.score,0)/withScore.length*10)/10 : null;
+  const wins = results.filter(r=>r.result==='win').length;
+  const losses = results.filter(r=>r.result==='loss').length;
+  const draws = results.filter(r=>r.result==='draw').length;
+  const totalBlunders = results.reduce((s,r)=>s+r.blunders,0);
+  const totalMistakes = results.reduce((s,r)=>s+r.mistakes,0);
+  const totalInacc = results.reduce((s,r)=>s+r.inaccuracies,0);
+  const totalMoves = results.reduce((s,r)=>s+r.blunders+r.mistakes+r.inaccuracies+r.okMoves,0);
+
+  const phaseErrors = {opening:{blunder:0,mistake:0,inaccuracy:0}, middlegame:{blunder:0,mistake:0,inaccuracy:0}, endgame:{blunder:0,mistake:0,inaccuracy:0}};
+  let troubleCount=0, troubleLossSum=0, normalCount=0, normalLossSum=0;
+  results.forEach(r=>{
+    r.moveRecords.forEach(m=>{
+      if (m.cls !== 'ok' && phaseErrors[m.phase]) phaseErrors[m.phase][m.cls]++;
+    });
+    troubleCount += r.clockAtLoss.trouble; troubleLossSum += r.clockAtLoss.troubleLoss;
+    normalCount += r.clockAtLoss.normal; normalLossSum += r.clockAtLoss.normalLoss;
+  });
+
+  const openingStats = {};
+  results.forEach(r=>{
+    const key = r.opening || 'Unknown opening';
+    if (!openingStats[key]) openingStats[key] = {name:key, games:0, wins:0, losses:0, draws:0, scoreSum:0, scoreCount:0};
+    const o = openingStats[key];
+    o.games++;
+    if (r.result==='win') o.wins++; else if (r.result==='loss') o.losses++; else o.draws++;
+    if (r.score!==null){ o.scoreSum += r.score; o.scoreCount++; }
+  });
+  const openings = Object.values(openingStats).filter(o=>o.games>=2).map(o=>({
+    ...o, avgScore: o.scoreCount? Math.round(o.scoreSum/o.scoreCount*10)/10 : null,
+    winRate: Math.round(o.wins/o.games*100)
+  })).sort((a,b)=>(a.avgScore??100)-(b.avgScore??100));
+
+  const whiteGames = results.filter(r=>r.color==='white');
+  const blackGames = results.filter(r=>r.color==='black');
+  const avgOf = arr => { const s=arr.filter(r=>r.score!==null); return s.length? Math.round(s.reduce((a,r)=>a+r.score,0)/s.length*10)/10 : null; };
+
+  return {
+    avgScore, wins, losses, draws, totalBlunders, totalMistakes, totalInacc, totalMoves,
+    phaseErrors, troubleCount, troubleLossSum, normalCount, normalLossSum,
+    openings,
+    whiteAvg: avgOf(whiteGames), blackAvg: avgOf(blackGames),
+    whiteCount: whiteGames.length, blackCount: blackGames.length
+  };
+}
+
+function generatePatterns(results, agg){
+  const patterns = [];
+  // phase with most errors
+  const phaseTotals = {};
+  for (const p in agg.phaseErrors){
+    phaseTotals[p] = agg.phaseErrors[p].blunder + agg.phaseErrors[p].mistake + agg.phaseErrors[p].inaccuracy;
+  }
+  const worstPhase = Object.entries(phaseTotals).sort((a,b)=>b[1]-a[1])[0];
+  if (worstPhase && worstPhase[1] > 0){
+    const share = Math.round(worstPhase[1] / Math.max(1,(phaseTotals.opening+phaseTotals.middlegame+phaseTotals.endgame)) * 100);
+    patterns.push(`Most of your errors (${share}%) happen in the <b>${worstPhase[0]}</b> &mdash; that's the phase to drill first.`);
+  }
+  // time trouble
+  if (agg.troubleCount >= 5){
+    const troubleAvg = agg.troubleLossSum/Math.max(1,agg.troubleCount);
+    const normalAvg = agg.normalLossSum/Math.max(1,agg.normalCount);
+    if (troubleAvg > normalAvg*1.3){
+      patterns.push(`When you're under <b>15% of your clock</b>, your average centipawn loss per move is ${Math.round(troubleAvg)} vs ${Math.round(normalAvg)} with time to spare &mdash; time pressure is costing you real accuracy.`);
+    }
+  }
+  // color imbalance
+  if (agg.whiteCount>=5 && agg.blackCount>=5 && agg.whiteAvg!==null && agg.blackAvg!==null){
+    const diff = Math.abs(agg.whiteAvg - agg.blackAvg);
+    if (diff >= 3){
+      const worseColor = agg.whiteAvg < agg.blackAvg ? 'White' : 'Black';
+      patterns.push(`You play noticeably less accurately as <b>${worseColor}</b> (${worseColor==='White'?agg.whiteAvg:agg.blackAvg} avg vs ${worseColor==='White'?agg.blackAvg:agg.whiteAvg} avg).`);
+    }
+  }
+  // worst openings
+  const badOpenings = agg.openings.filter(o=>o.avgScore!==null && o.games>=2).slice(0,3);
+  if (badOpenings.length){
+    const list = badOpenings.map(o=>`${o.name} (${o.avgScore} avg over ${o.games} games)`).join('; ');
+    patterns.push(`Your lowest-scoring recurring openings: ${list}.`);
+  }
+  // blunder rate
+  const blunderRate = agg.totalMoves ? Math.round(agg.totalBlunders/agg.totalMoves*1000)/10 : 0;
+  if (blunderRate > 0){
+    patterns.push(`You blunder on roughly <b>${blunderRate}%</b> of your scored moves (${agg.totalBlunders} blunders across ${results.length} games).`);
+  }
+  if (!patterns.length) patterns.push('Not enough data yet for reliable patterns &mdash; analyze more games.');
+  return patterns;
+}
+
+function scoreColor(score){
+  if (score===null) return cssVar('--text-muted');
+  if (score>=85) return cssVar('--good');
+  if (score>=70) return cssVar('--warning');
+  if (score>=55) return cssVar('--serious');
+  return cssVar('--critical');
+}
+
+let currentSort = {key:'date', dir:-1};
+function renderResults(){
+  const results = state.results.filter(r=>r!==null);
+  const view = document.getElementById('resultsView');
+  view.classList.remove('hidden');
+  if (!results.length){
+    view.innerHTML = '<div class="card"><h2>No analyzable games found</h2><p class="sub">Try increasing the game count, unchecking "rated only," or picking a different time control.</p></div>';
+    return;
+  }
+  const agg = computeAggregates(results);
+  const patterns = generatePatterns(results, agg);
+
+  view.innerHTML = `
+    <div class="card">
+      <div class="flex-between">
+        <h2 style="margin:0;">Summary &mdash; ${results.length} games analyzed</h2>
+        <div class="btn-row" style="margin:0;">
+          <button class="btn btn-ghost small-btn" id="exportJsonBtn" type="button">Export JSON</button>
+          <button class="btn btn-ghost small-btn" id="exportCsvBtn" type="button">Export CSV</button>
+          <button class="btn btn-primary small-btn" id="newRunBtn" type="button">New analysis</button>
+        </div>
+      </div>
+      <div class="stat-row" style="margin-top:16px;">
+        <div class="stat-tile"><div class="v">${agg.avgScore ?? '–'}</div><div class="l">Avg game score (0–100)</div></div>
+        <div class="stat-tile"><div class="v">${agg.wins}–${agg.losses}–${agg.draws}</div><div class="l">Win–Loss–Draw</div></div>
+        <div class="stat-tile"><div class="v">${agg.totalBlunders}</div><div class="l">Total blunders</div></div>
+        <div class="stat-tile"><div class="v">${agg.totalMoves ? Math.round(agg.totalBlunders/agg.totalMoves*1000)/10 : 0}%</div><div class="l">Moves that are blunders</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>What's going wrong</h2>
+      <p class="sub">Auto-generated from your games below.</p>
+      <ol class="patterns">${patterns.map(p=>`<li>${p}</li>`).join('')}</ol>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>Score distribution</h2>
+        <p class="sub">How your per-game scores are spread out.</p>
+        <div id="chartDist"></div>
+      </div>
+      <div class="card">
+        <h2>Score over time</h2>
+        <p class="sub">Most recent game on the right. Dot color = result.</p>
+        <div id="chartTrend"></div>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-swatch" style="background:${cssVar('--good')}"></span>Win</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:${cssVar('--text-muted')}"></span>Draw</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:${cssVar('--critical')}"></span>Loss</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>Errors by game phase</h2>
+        <p class="sub">Where your inaccuracies, mistakes and blunders happen.</p>
+        <div id="chartPhase"></div>
+      </div>
+      <div class="card">
+        <h2>Time pressure impact</h2>
+        <p class="sub">Average centipawn loss per move, with &lt;15% of your clock left vs. not.</p>
+        <div id="chartClock"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Openings (min. 2 games)</h2>
+      <p class="sub">Sorted worst average score first.</p>
+      <div id="openingsTableWrap"></div>
+    </div>
+
+    <div class="card">
+      <div class="filters-row">
+        <h2 style="margin:0;">Game-by-game</h2>
+        <select id="colorFilter"><option value="">All colors</option><option value="white">White</option><option value="black">Black</option></select>
+        <select id="resultFilter"><option value="">All results</option><option value="win">Wins</option><option value="loss">Losses</option><option value="draw">Draws</option></select>
+      </div>
+      <div id="gamesTableWrap" style="overflow-x:auto;"></div>
+    </div>
+  `;
+
+  // charts
+  const buckets = [];
+  for (let b=0;b<100;b+=10){ buckets.push({label:`${b}-${b+9}`, count:0}); }
+  results.forEach(r=>{ if (r.score===null) return; const idx = Math.min(9, Math.floor(r.score/10)); buckets[idx].count++; });
+  barChart(document.getElementById('chartDist'), {
+    data: buckets.map(b=>({x:b.label, y:b.count})), xKey:'x', yKey:'y', color: cssVar('--series-1'),
+    valueFmt: v=>`${v} game${v===1?'':'s'}`
+  });
+
+  const chrono = [...results].filter(r=>r.score!==null).sort((a,b)=>(a.date||0)-(b.date||0));
+  lineChart(document.getElementById('chartTrend'), {
+    data: chrono.map(r=>({y:r.score, tooltipExtra:`${fmtDate(r.date)} vs ${r.opponent||'?'} (${r.result})`})),
+    xKey:'x', yKey:'y', yMin:0, yMax:100,
+    colorMap: d => d.tooltipExtra.includes('(win)') ? cssVar('--good') : d.tooltipExtra.includes('(loss)') ? cssVar('--critical') : cssVar('--text-muted')
+  });
+
+  stackedBarChart(document.getElementById('chartPhase'), {
+    data: ['opening','middlegame','endgame'].map(p=>({
+      phase: p[0].toUpperCase()+p.slice(1),
+      inaccuracy: agg.phaseErrors[p].inaccuracy,
+      mistake: agg.phaseErrors[p].mistake,
+      blunder: agg.phaseErrors[p].blunder
+    })),
+    xKey:'phase',
+    series: [
+      {key:'inaccuracy', color: cssVar('--series-4'), label:'Inaccuracy'},
+      {key:'mistake', color: cssVar('--series-2'), label:'Mistake'},
+      {key:'blunder', color: cssVar('--series-8'), label:'Blunder'}
+    ]
+  });
+
+  const troubleAvg = agg.troubleCount ? Math.round(agg.troubleLossSum/agg.troubleCount) : 0;
+  const normalAvg = agg.normalCount ? Math.round(agg.normalLossSum/agg.normalCount) : 0;
+  barChart(document.getElementById('chartClock'), {
+    data: [{x:'<15% clock left', y:troubleAvg},{x:'≥15% clock left', y:normalAvg}],
+    xKey:'x', yKey:'y', color: (d,i)=> i===0? cssVar('--series-2') : cssVar('--series-1'),
+    valueFmt: v=>`${v} cp avg loss`
+  });
+
+  // openings table
+  const openingsWrap = document.getElementById('openingsTableWrap');
+  if (!agg.openings.length){
+    openingsWrap.innerHTML = '<p class="sub">Not enough repeated openings yet.</p>';
+  } else {
+    let html = '<table><thead><tr><th>Opening</th><th>Games</th><th>W-L-D</th><th>Win%</th><th>Avg score</th></tr></thead><tbody>';
+    agg.openings.slice(0,12).forEach(o=>{
+      html += `<tr><td>${o.name}</td><td>${o.games}</td><td>${o.wins}-${o.losses}-${o.draws}</td><td>${o.winRate}%</td>
+        <td><span class="badge" style="background:${scoreColor(o.avgScore)}22;color:${scoreColor(o.avgScore)};">${o.avgScore ?? '–'}</span></td></tr>`;
+    });
+    html += '</tbody></table>';
+    openingsWrap.innerHTML = html;
+  }
+
+  // games table
+  function renderGamesTable(){
+    const colorF = document.getElementById('colorFilter').value;
+    const resultF = document.getElementById('resultFilter').value;
+    let rows = results.filter(r => (!colorF || r.color===colorF) && (!resultF || r.result===resultF));
+    rows.sort((a,b)=>{
+      const k = currentSort.key;
+      let av = a[k], bv = b[k];
+      if (av===null||av===undefined) av = -Infinity;
+      if (bv===null||bv===undefined) bv = -Infinity;
+      if (typeof av === 'string') return av.localeCompare(bv) * currentSort.dir;
+      return (av-bv) * currentSort.dir;
+    });
+    let html = '<table><thead><tr>' +
+      ['date:Date','opponent:Opponent','color:Color','result:Result','score:Score','blunders:Blunders','mistakes:Mistakes','inaccuracies:Inacc.'].map(c=>{
+        const [k,label]=c.split(':');
+        return `<th data-key="${k}">${label}${currentSort.key===k?(currentSort.dir===1?' ↑':' ↓'):''}</th>`;
+      }).join('') + '<th>Game</th></tr></thead><tbody>';
+    rows.forEach(r=>{
+      html += `<tr>
+        <td>${fmtDate(r.date)}</td>
+        <td>${r.opponent||'?'}</td>
+        <td>${r.color}</td>
+        <td>${r.result}</td>
+        <td><span class="badge" style="background:${scoreColor(r.score)}22;color:${scoreColor(r.score)};">${r.score ?? '–'}</span></td>
+        <td>${r.blunders}</td>
+        <td>${r.mistakes}</td>
+        <td>${r.inaccuracies}</td>
+        <td><a href="https://lichess.org/${r.id}" target="_blank" rel="noopener">view</a></td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('gamesTableWrap').innerHTML = html;
+    document.querySelectorAll('#gamesTableWrap th[data-key]').forEach(th=>{
+      th.addEventListener('click', ()=>{
+        const k = th.getAttribute('data-key');
+        if (currentSort.key===k) currentSort.dir *= -1; else { currentSort.key=k; currentSort.dir=-1; }
+        renderGamesTable();
+      });
+    });
+  }
+  renderGamesTable();
+  document.getElementById('colorFilter').addEventListener('change', renderGamesTable);
+  document.getElementById('resultFilter').addEventListener('change', renderGamesTable);
+
+  document.getElementById('exportJsonBtn').addEventListener('click', saveProgress);
+  document.getElementById('exportCsvBtn').addEventListener('click', ()=>{
+    const header = ['id','date','speed','color','opponent','result','score','blunders','mistakes','inaccuracies','opening'];
+    const lines = [header.join(',')];
+    results.forEach(r=>{
+      lines.push(header.map(h=>{
+        let v = r[h];
+        if (h==='date') v = fmtDate(r.date);
+        if (v===null||v===undefined) v='';
+        v = String(v).replace(/,/g,';');
+        return v;
+      }).join(','));
+    });
+    const blob = new Blob([lines.join('\n')], {type:'text/csv'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `lichess-analysis-${state.username}-${Date.now()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  document.getElementById('newRunBtn').addEventListener('click', ()=>{
+    document.getElementById('resultsView').classList.add('hidden');
+    document.getElementById('setupView').classList.remove('hidden');
+  });
+}
+</script>
+</body>
+</html>
